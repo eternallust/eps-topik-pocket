@@ -11,7 +11,7 @@ export default function HomeScreen() {
         🔥 EPS-TOPIK Pocket 🔥
       </Text>
       <Text variant="body-medium" style={styles.subtitle}>
-        Selamat datang di EPS-TOPIK Pocket
+        Selamat datang di EPS-TOPIK
       </Text>
       
       <TouchableOpacity 
