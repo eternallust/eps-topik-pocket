@@ -1,0 +1,138 @@
+---
+alwaysApply: true
+---
+# Configuration Synchronization Rules
+
+**Activation Mode:** Always Apply
+**Description:** Ensures critical configuration files stay synchronized when one is modified
+
+## Jest and SonarQube Coverage Synchronization
+
+**CRITICAL RULE:** When modifying `apps/mobile/jest.config.js` coverage configuration, you MUST automatically update `sonar-project.properties` to maintain consistency.
+
+### Configuration Files to Sync
+
+1. **Source:** `apps/mobile/jest.config.js`
+2. **Target:** `sonar-project.properties`
+
+### Synchronization Mappings
+
+#### 1. Coverage Collection Patterns
+
+**Jest → SonarQube:**
+```javascript
+// apps/mobile/jest.config.js
+collectCoverageFrom: [
+  'packages/app/**/*.{js,jsx,ts,tsx}',
+  '!packages/ui/**',
+  '!packages/**/generated/**',
+  // ... other exclusions
+]
+```
+
+Must sync to:
+```properties
+# sonar-project.properties
+sonar.sources=packages/app
+sonar.exclusions=**/generated/**/*,packages/ui/**,...
+sonar.coverage.exclusions=**/generated/**/*,packages/ui/**,...
+```
+
+#### 2. Test Patterns
+
+**Jest → SonarQube:**
+```javascript
+// apps/mobile/jest.config.js
+testMatch: [
+  '<rootDir>/packages/**/__tests__/**/*.[jt]s?(x)',
+  '<rootDir>/packages/**/*.(test|spec).[jt]s?(x)',
+]
+```
+
+Must sync to:
+```properties
+# sonar-project.properties
+sonar.test.inclusions=**/__tests__/**/*.[jt]s?(x),**/*.(test|spec).[jt]s?(x)
+```
+
+#### 3. Test Exclusions
+
+**Jest → SonarQube:**
+```javascript
+// apps/mobile/jest.config.js
+testPathIgnorePatterns: [
+  '/node_modules/',
+  '/__tests__/test-utils\\.tsx$',
+  '/__tests__/fixtures\\.ts$',
+]
+```
+
+Must sync to:
+```properties
+# sonar-project.properties
+sonar.test.exclusions=**/node_modules/**,**/__tests__/test-utils.tsx,**/__tests__/fixtures.ts
+```
+
+### Required Actions When Modifying Jest Config
+
+**IF** you modify any of these sections in `apps/mobile/jest.config.js`:
+- `collectCoverageFrom` (lines 25-50)
+- `testMatch` (lines 3-6)
+- `testPathIgnorePatterns` (lines 7-11)
+
+**THEN** you MUST:
+1. Read the current `sonar-project.properties`
+2. Update the corresponding SonarQube properties
+3. Ensure exclusion patterns are transformed correctly:
+   - Remove Jest-specific syntax (`<rootDir>`, negation `!`)
+   - Convert glob patterns to SonarQube format
+   - Maintain semantic equivalence
+
+### Pattern Transformation Rules
+
+| Jest Pattern | SonarQube Pattern |
+|--------------|-------------------|
+| `!packages/ui/**` | `packages/ui/**` (no negation) |
+| `<rootDir>/packages/**` | `packages/**` (remove rootDir) |
+| `**/*.{js,jsx,ts,tsx}` | Keep as-is |
+| `/__tests__/test-utils\.tsx$` | `**/__tests__/test-utils.tsx` |
+
+### Verification Checklist
+
+After syncing configurations:
+- [ ] All Jest exclusions appear in `sonar.exclusions`
+- [ ] All Jest exclusions appear in `sonar.coverage.exclusions`
+- [ ] Test patterns match between files
+- [ ] Coverage report path is set: `sonar.javascript.lcov.reportPaths=coverage/lcov.info`
+- [ ] Run `yarn test:coverage` to verify Jest still works
+- [ ] Commit both files together
+
+### Example Sync Workflow
+
+```typescript
+// User modifies jest.config.js
+collectCoverageFrom: [
+  'packages/app/**/*.{js,jsx,ts,tsx}',
+  '!packages/ui/**',
+  '!packages/**/generated/**',
+  '!packages/app/new-exclusion/**',  // NEW EXCLUSION ADDED
+]
+
+// Claude automatically updates sonar-project.properties
+sonar.exclusions=**/generated/**/*,packages/ui/**,packages/app/new-exclusion/**,...
+sonar.coverage.exclusions=**/generated/**/*,packages/ui/**,packages/app/new-exclusion/**,...
+```
+
+## Why This Matters
+
+- **Consistency:** Local Jest coverage matches CI/CD SonarQube reports
+- **Accuracy:** Prevents false coverage discrepancies
+- **Automation:** Reduces manual synchronization errors
+- **Trust:** Developers can rely on coverage metrics
+
+## Implementation Notes
+
+- This rule should be checked on EVERY Jest config modification
+- If unsure about sync correctness, ask the user to verify
+- Always commit both files together with a clear message
+- Document the sync in commit messages
